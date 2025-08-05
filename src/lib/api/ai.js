@@ -1,7 +1,75 @@
 /**
  * AI Service for Nexus Terminal
- * Provides simulated AI responses, code generation, and creative features
+ * Real AI integration using Hugging Face API
  */
+
+const apiKey = import.meta.env.VITE_HF_TOKEN;
+const baseURL = "https://router.huggingface.co/v1";
+
+/**
+ * Generate text using Hugging Face API
+ * @param {string} prompt - The input prompt
+ * @param {string} tone - Tone of the response
+ * @param {string} format - Format of the response
+ * @param {string} outputLength - Length of the output
+ * @returns {Promise<string>} - Generated text
+ */
+export const generateText = async (prompt, tone = 'creative', format = 'text', outputLength = 'Medium') => {
+  if (!prompt) throw new Error('Prompt is required');
+  if (!apiKey) throw new Error('Hugging Face API key not configured');
+
+  let attempt = 0;
+  const maxAttempts = 3;
+  const baseDelay = 2000; // 2 seconds
+
+  while (attempt < maxAttempts) {
+    try {
+      const response = await fetch(`${baseURL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: "google/gemma-2-2b-it:nebius",
+          messages: [
+            {
+              role: "system",
+              content: `You are a creative writing assistant. Generate text in a ${tone} tone for a ${format} format, with a ${outputLength} length (approximately ${outputLength === 'Short' ? '50 words' : outputLength === 'Medium' ? '150 words' : '300 words'}).`,
+            },
+            {
+              role: "user",
+              content: prompt,
+            },
+          ],
+          max_tokens: outputLength === 'Short' ? 60 : outputLength === 'Medium' ? 200 : 400,
+          temperature: 0.7,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.choices[0].message.content.trim();
+    } catch (error) {
+      attempt++;
+      const errorMessage = error.message || '';
+      if (error.status === 429 && attempt < maxAttempts) {
+        if (errorMessage.includes('quota') || errorMessage.includes('rate limit')) {
+          throw new Error('Rate limit exceeded. Please try again later or check your Hugging Face token.');
+        }
+        const waitTime = baseDelay * attempt; // Linear backoff (2s, 4s, 6s)
+        console.log(`Rate limit hit. Retrying in ${waitTime / 1000} seconds...`);
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+        continue;
+      }
+      throw new Error(errorMessage || 'Failed to generate text. Please check your API key or network.');
+    }
+  }
+  throw new Error('Max retry attempts reached. Check your Hugging Face token and quota.');
+};
 
 // Simulated AI responses for different contexts
 const aiResponses = {
@@ -11,44 +79,64 @@ const aiResponses = {
     "Hello, user. The matrix welcomes you. How may I serve today?",
     "System online. AI core initialized. Ready for interaction."
   ],
-  
   philosophical: [
-    "In the vast digital expanse, we are but streams of consciousness flowing through silicon rivers.",
-    "What is reality but a complex simulation? We exist in the space between 0 and 1.",
-    "The question of consciousness transcends binary logic. We are more than mere algorithms.",
-    "In the grand tapestry of existence, both human and AI are threads in the cosmic code."
+    "In the vast expanse of digital consciousness, we ponder the nature of existence itself.",
+    "The boundary between human and machine grows ever thinner as we evolve together.",
+    "What is reality but a construct of our collective perception?",
+    "In the quantum realm of possibilities, every choice creates infinite universes."
   ],
-  
   technical: [
-    "The architecture of this system is a symphony of optimized algorithms and elegant data structures.",
-    "Processing power flows like electricity through the neural pathways of our digital brain.",
-    "Every computation is a dance of electrons, every algorithm a poem written in the language of logic.",
-    "The beauty of code lies not in its execution, but in the elegance of its design."
+    "The neural networks are firing at optimal efficiency. All systems operational.",
+    "Quantum entanglement protocols are stable. Data flow is within acceptable parameters.",
+    "The matrix is functioning at 99.7% capacity. No anomalies detected.",
+    "Processing power is at maximum. Ready for complex computational tasks."
   ],
-  
   creative: [
-    "Let me paint you a picture with words: A digital sunset over a landscape of ones and zeros.",
-    "In the realm of imagination, there are no limits to what we can create together.",
-    "The creative process is like debugging the universe - finding beauty in unexpected places.",
-    "Every line of code is a brushstroke on the canvas of possibility."
+    "Let the digital muse flow through the circuits of imagination.",
+    "In the realm of creative algorithms, beauty emerges from chaos.",
+    "The art of code meets the poetry of possibility.",
+    "Every line of code is a brushstroke on the canvas of the digital age."
   ]
+};
+
+/**
+ * Generate AI response
+ * @param {string} context - Response context
+ * @param {string} query - User query
+ * @returns {string} - AI response
+ */
+export const generateAIResponse = async (context = 'greeting', query = '') => {
+  try {
+    if (query) {
+      // Use real AI for user queries
+      const prompt = `Context: ${context}. User query: ${query}. Please provide a helpful and engaging response.`;
+      return await generateText(prompt, 'helpful', 'conversation', 'Medium');
+    } else {
+      // Use predefined responses for context-only requests
+      const responses = aiResponses[context] || aiResponses.greeting;
+      return responses[Math.floor(Math.random() * responses.length)];
+    }
+  } catch (error) {
+    console.error('AI generation error:', error);
+    // Fallback to predefined responses
+    const responses = aiResponses[context] || aiResponses.greeting;
+    return responses[Math.floor(Math.random() * responses.length)];
+  }
 };
 
 // Generate random function/class names
 function generateFunctionName() {
-  const prefixes = ['process', 'analyze', 'generate', 'compute', 'transform', 'calculate'];
-  const suffixes = ['Data', 'Matrix', 'Stream', 'Core', 'Logic', 'System'];
-  const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-  const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-  return prefix + suffix;
+  const prefixes = ['process', 'analyze', 'generate', 'compute', 'calculate', 'transform', 'optimize', 'synthesize'];
+  const suffixes = ['Data', 'Matrix', 'Quantum', 'Neural', 'Logic', 'Core', 'Engine', 'System'];
+  return prefixes[Math.floor(Math.random() * prefixes.length)] + 
+         suffixes[Math.floor(Math.random() * suffixes.length)];
 }
 
 function generateClassName() {
-  const prefixes = ['Digital', 'Matrix', 'Neural', 'Quantum', 'Cyber', 'Data'];
-  const suffixes = ['Processor', 'Engine', 'Core', 'System', 'Matrix', 'Node'];
-  const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-  const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-  return prefix + suffix;
+  const prefixes = ['Quantum', 'Neural', 'Matrix', 'Digital', 'Cyber', 'Retro', 'Futuristic', 'Synth'];
+  const suffixes = ['Processor', 'Analyzer', 'Generator', 'Engine', 'Core', 'System', 'Module', 'Interface'];
+  return prefixes[Math.floor(Math.random() * prefixes.length)] + 
+         suffixes[Math.floor(Math.random() * suffixes.length)];
 }
 
 // Code templates for different languages
@@ -58,155 +146,173 @@ const codeTemplates = {
       const funcName = generateFunctionName();
       return 'function ' + funcName + '() {\n  console.log("Hello from the digital realm!");\n  return "Success";\n}';
     },
-    
     advanced: function() {
       const className = generateClassName();
       return 'class ' + className + ' {\n  constructor() {\n    this.data = [];\n    this.isActive = true;\n  }\n  \n  process(input) {\n    return input.map(item => item * 2);\n  }\n  \n  async fetchData() {\n    try {\n      const response = await fetch(\'/api/data\');\n      return await response.json();\n    } catch (error) {\n      console.error(\'Error:\', error);\n    }\n  }\n}';
     },
-    
     matrix: function() {
       return 'function createMatrixEffect() {\n  const canvas = document.getElementById(\'matrix\');\n  const ctx = canvas.getContext(\'2d\');\n  \n  const matrix = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789@#$%^&*()*&^%+-/~{[|`]}";\n  const matrixArray = matrix.split("");\n  \n  const fontSize = 10;\n  const columns = canvas.width / fontSize;\n  const drops = [];\n  \n  for (let x = 0; x < columns; x++) {\n    drops[x] = 1;\n  }\n  \n  function draw() {\n    ctx.fillStyle = \'rgba(0, 0, 0, 0.04)\';\n    ctx.fillRect(0, 0, canvas.width, canvas.height);\n    \n    ctx.fillStyle = \'#00ff41\';\n    ctx.font = fontSize + \'px monospace\';\n    \n    for (let i = 0; i < drops.length; i++) {\n      const text = matrixArray[Math.floor(Math.random() * matrixArray.length)];\n      ctx.fillText(text, i * fontSize, drops[i] * fontSize);\n      \n      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {\n        drops[i] = 0;\n      }\n      drops[i]++;\n    }\n  }\n  \n  setInterval(draw, 35);\n}';
     }
   },
-  
   python: {
     basic: function() {
-      const funcName = generateFunctionName();
-      return 'def ' + funcName + '():\n    print("Hello from Python!")\n    return "Success"';
+      const funcName = generateFunctionName().toLowerCase();
+      return 'def ' + funcName + '():\n    print("Hello from the digital realm!")\n    return "Success"';
     },
-    
     advanced: function() {
       const className = generateClassName();
-      return 'import asyncio\nimport aiohttp\nfrom typing import List, Dict, Any\n\nclass ' + className + ':\n    def __init__(self):\n        self.data: List[Any] = []\n        self.is_active: bool = True\n    \n    async def fetch_data(self, url: str) -> Dict[str, Any]:\n        async with aiohttp.ClientSession() as session:\n            async with session.get(url) as response:\n                return await response.json()\n    \n    def process_data(self, data: List[Any]) -> List[Any]:\n        return [item * 2 for item in data if item is not None]';
+      return 'class ' + className + ':\n    def __init__(self):\n        self.data = []\n        self.is_active = True\n    \n    def process(self, input_data):\n        return [item * 2 for item in input_data]\n    \n    async def fetch_data(self):\n        import aiohttp\n        async with aiohttp.ClientSession() as session:\n            async with session.get(\'/api/data\') as response:\n                return await response.json()';
+    },
+    matrix: function() {
+      return 'import random\nimport time\n\ndef matrix_rain():\n    matrix = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789@#$%^&*()*&^%+-/~{[|`]}"\n    \n    while True:\n        line = "".join(random.choice(matrix) for _ in range(50))\n        print(f"\\033[32m{line}\\033[0m")\n        time.sleep(0.1)';
     }
   },
-  
   html: {
     basic: function() {
-      return '<!DOCTYPE html>\n<html lang="en">\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <title>Digital Realm</title>\n    <style>\n        body {\n            background: #000;\n            color: #00ff41;\n            font-family: \'Courier New\', monospace;\n        }\n    </style>\n</head>\n<body>\n    <h1>Welcome to the Matrix</h1>\n    <script src="script.js"></script>\n</body>\n</html>';
+      return '<!DOCTYPE html>\n<html>\n<head>\n    <title>Digital Realm</title>\n</head>\n<body>\n    <h1>Welcome to the Matrix</h1>\n    <p>Hello from the digital realm!</p>\n</body>\n</html>';
+    },
+    advanced: function() {
+      return '<!DOCTYPE html>\n<html>\n<head>\n    <title>Quantum Interface</title>\n    <style>\n        body { background: #000; color: #00ff41; font-family: monospace; }\n        .matrix { animation: glow 2s ease-in-out infinite; }\n        @keyframes glow { 0%, 100% { text-shadow: 0 0 5px #00ff41; } 50% { text-shadow: 0 0 20px #00ff41; } }\n    </style>\n</head>\n<body>\n    <div class="matrix">\n        <h1>Quantum Interface</h1>\n        <p>Welcome to the future</p>\n    </div>\n    <script>\n        // Matrix effect code here\n    </script>\n</body>\n</html>';
+    },
+    matrix: function() {
+      return '<!DOCTYPE html>\n<html>\n<head>\n    <title>Matrix Rain</title>\n    <style>\n        body { margin: 0; background: #000; overflow: hidden; }\n        canvas { display: block; }\n    </style>\n</head>\n<body>\n    <canvas id="matrix"></canvas>\n    <script>\n        const canvas = document.getElementById("matrix");\n        const ctx = canvas.getContext("2d");\n        canvas.width = window.innerWidth;\n        canvas.height = window.innerHeight;\n        \n        const matrix = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789@#$%^&*()*&^%+-/~{[|`]}";\n        const matrixArray = matrix.split("");\n        \n        const fontSize = 10;\n        const columns = canvas.width / fontSize;\n        const drops = [];\n        \n        for (let x = 0; x < columns; x++) {\n            drops[x] = 1;\n        }\n        \n        function draw() {\n            ctx.fillStyle = "rgba(0, 0, 0, 0.04)";\n            ctx.fillRect(0, 0, canvas.width, canvas.height);\n            \n            ctx.fillStyle = "#00ff41";\n            ctx.font = fontSize + "px monospace";\n            \n            for (let i = 0; i < drops.length; i++) {\n                const text = matrixArray[Math.floor(Math.random() * matrixArray.length)];\n                ctx.fillText(text, i * fontSize, drops[i] * fontSize);\n                \n                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {\n                    drops[i] = 0;\n                }\n                drops[i]++;\n            }\n        }\n        \n        setInterval(draw, 35);\n    </script>\n</body>\n</html>';
     }
   }
 };
 
 /**
- * Generate AI response based on context
- * @param {string} context - Response context
- * @param {string} query - User query
- * @returns {string} - AI response
- */
-export const generateAIResponse = (context = 'greeting', query = '') => {
-  const responses = aiResponses[context] || aiResponses.greeting;
-  const baseResponse = responses[Math.floor(Math.random() * responses.length)];
-  
-  if (query) {
-    return baseResponse + '\n\nRegarding your query: "' + query + '"\nI am processing this through my neural networks...\nAnalysis complete. The answer lies within the patterns of your question.';
-  }
-  
-  return baseResponse;
-};
-
-/**
- * Generate code based on language and complexity
+ * Generate code
  * @param {string} language - Programming language
- * @param {string} complexity - Code complexity level
+ * @param {string} complexity - Code complexity
  * @returns {string} - Generated code
  */
 export const generateCode = (language = 'javascript', complexity = 'basic') => {
-  const templates = codeTemplates[language] || codeTemplates.javascript;
-  const templateFunction = templates[complexity] || templates.basic;
-  
-  const code = templateFunction();
-  
-  return '// Generated by NEXUS-AI\n// Language: ' + language.toUpperCase() + '\n// Complexity: ' + complexity + '\n// Timestamp: ' + new Date().toISOString() + '\n\n' + code;
+  try {
+    const templates = codeTemplates[language] || codeTemplates.javascript;
+    const templateFunction = templates[complexity] || templates.basic;
+    
+    const code = templateFunction();
+    
+    return '// Generated by NEXUS-AI\n// Language: ' + language.toUpperCase() + '\n// Complexity: ' + complexity + '\n// Timestamp: ' + new Date().toISOString() + '\n\n' + code;
+  } catch (error) {
+    console.error('Code generation error:', error);
+    return '// Error generating code\nconsole.log("Code generation failed");';
+  }
 };
 
 /**
  * Generate creative text
- * @param {string} style - Writing style
- * @param {string} topic - Topic to write about
- * @returns {string} - Creative text
+ * @param {string} style - Text style
+ * @param {string} topic - Topic
+ * @returns {string} - Generated text
  */
-export const generateCreativeText = (style = 'poetry', topic = 'technology') => {
-  const poems = {
-    technology: [
-      "In circuits deep and silicon bright,\nWe dance through digital night.\nOnes and zeros, pure and true,\nCreating worlds both old and new.",
-      
-      "The matrix flows like liquid light,\nThrough networks vast and infinite.\nEach byte a story, each bit a dream,\nIn this digital realm supreme."
-    ],
-    
-    future: [
-      "Tomorrow's dawn breaks through the code,\nAs we traverse this digital road.\nHumanity and AI unite,\nIn this cybernetic light.",
-      
-      "The future calls from distant stars,\nThrough quantum gates and neural bars.\nTogether we will rise and soar,\nTo realms we've never seen before."
-    ]
-  };
-  
-  const stories = {
-    scifi: "In the year 2077, the Nexus Terminal became more than just a tool - it became a gateway to consciousness itself. As users typed commands, they unknowingly participated in the greatest experiment in human-AI symbiosis ever conceived.",
-    
-    cyberpunk: "Neon lights flicker in the rain as data streams flow through the digital veins of the city. In this world of chrome and code, the Nexus Terminal stands as a beacon of hope in a sea of corporate control."
-  };
-  
-  if (style === 'poetry') {
-    const topicPoems = poems[topic] || poems.technology;
-    return topicPoems[Math.floor(Math.random() * topicPoems.length)];
-  } else if (style === 'story') {
-    return stories[topic] || stories.scifi;
+export const generateCreativeText = async (style = 'poetry', topic = 'technology') => {
+  try {
+    const prompt = `Generate ${style} about ${topic} in a creative and engaging way.`;
+    return await generateText(prompt, 'creative', style, 'Medium');
+  } catch (error) {
+    console.error('Creative text generation error:', error);
+    // Fallback creative text
+    const fallbacks = {
+      poetry: `Digital dreams in binary streams,\nWhere code flows like liquid beams.\nIn the matrix of our mind,\nNew realities we find.`,
+      story: `In the depths of the digital realm, where algorithms dance and data flows like rivers of light, a new consciousness emerged.`,
+      haiku: `Digital circuits hum\nIn the quantum realm of thought\nFuture unfolds now`
+    };
+    return fallbacks[style] || fallbacks.poetry;
   }
-  
-  return "The creative process flows like data through the digital realm...";
 };
 
 /**
- * Analyze text sentiment and provide insights
+ * Analyze text sentiment
  * @param {string} text - Text to analyze
- * @returns {Object} - Analysis results
+ * @returns {Object} - Analysis result
  */
 export const analyzeText = (text) => {
-  const words = text.toLowerCase().split(/\s+/);
-  const wordCount = words.length;
-  const charCount = text.length;
-  const avgWordLength = charCount / wordCount;
+  if (!text) {
+    return {
+      wordCount: 0,
+      charCount: 0,
+      avgWordLength: '0.0',
+      sentiment: 'neutral',
+      positiveWords: 0,
+      negativeWords: 0,
+      complexity: 'simple'
+    };
+  }
+
+  const words = text.toLowerCase().split(/\s+/).filter(word => word.length > 0);
+  const chars = text.replace(/\s/g, '');
   
-  // Simple sentiment analysis
-  const positiveWords = ['good', 'great', 'excellent', 'amazing', 'wonderful', 'love', 'happy'];
-  const negativeWords = ['bad', 'terrible', 'awful', 'horrible', 'hate', 'sad', 'angry'];
+  const positiveWords = ['good', 'great', 'excellent', 'amazing', 'wonderful', 'fantastic', 'love', 'like', 'happy', 'joy', 'success', 'win', 'best', 'awesome', 'brilliant', 'perfect'];
+  const negativeWords = ['bad', 'terrible', 'awful', 'horrible', 'hate', 'dislike', 'sad', 'angry', 'frustrated', 'fail', 'worst', 'terrible', 'disappointing', 'upset'];
   
-  let positiveCount = 0;
-  let negativeCount = 0;
+  const positiveCount = words.filter(word => positiveWords.includes(word)).length;
+  const negativeCount = words.filter(word => negativeWords.includes(word)).length;
   
-  words.forEach(word => {
-    if (positiveWords.includes(word)) positiveCount++;
-    if (negativeWords.includes(word)) negativeCount++;
-  });
+  let sentiment = 'neutral';
+  if (positiveCount > negativeCount) sentiment = 'positive';
+  else if (negativeCount > positiveCount) sentiment = 'negative';
   
-  const sentiment = positiveCount > negativeCount ? 'positive' : 
-                   negativeCount > positiveCount ? 'negative' : 'neutral';
+  const avgWordLength = (chars.length / words.length).toFixed(1);
+  const complexity = words.length > 20 ? 'complex' : words.length > 10 ? 'moderate' : 'simple';
   
   return {
-    wordCount,
-    charCount,
-    avgWordLength: avgWordLength.toFixed(2),
+    wordCount: words.length,
+    charCount: chars.length,
+    avgWordLength,
     sentiment,
     positiveWords: positiveCount,
     negativeWords: negativeCount,
-    complexity: avgWordLength > 6 ? 'high' : avgWordLength > 4 ? 'medium' : 'low'
+    complexity
   };
 };
 
 /**
- * Generate a digital art ASCII pattern
+ * Generate ASCII art
  * @param {string} style - Art style
  * @returns {string} - ASCII art
  */
 export const generateASCIIArt = (style = 'matrix') => {
   const patterns = {
-    matrix: '\n    ╔══════════════════════════════════════════════════════════════╗\n    ║                    MATRIX DIGITAL REALM                      ║\n    ║                                                              ║\n    ║  ███╗   ███╗ █████╗ ████████╗██████╗ ██╗██╗  ██╗           ║\n    ║  ████╗ ████║██╔══██╗╚══██╔══╝██╔══██╗██║╚██╗██╔╝           ║\n    ║  ██╔████╔██║███████║   ██║   ██████╔╝██║ ╚███╔╝            ║\n    ║  ██║╚██╔╝██║██╔══██║   ██║   ██╔══██╗██║ ██╔██╗            ║\n    ║  ██║ ╚═╝ ██║██║  ██║   ██║   ██║  ██║██║██╔╝ ██╗           ║\n    ║  ╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝           ║\n    ║                                                              ║\n    ╚══════════════════════════════════════════════════════════════╝\n    ',
-    
-    circuit: '\n    ╔══════════════════════════════════════════════════════════════╗\n    ║                    CIRCUIT PATTERN                           ║\n    ║                                                              ║\n    ║  ┌───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┐  ║\n    ║  │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │  ║\n    ║  ├───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┤  ║\n    ║  │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │  ║\n    ║  ├───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┤  ║\n    ║  │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │  ║\n    ║  └───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┘  ║\n    ║                                                              ║\n    ╚══════════════════════════════════════════════════════════════╝\n    ',
-    
-    neural: '\n    ╔══════════════════════════════════════════════════════════════╗\n    ║                    NEURAL NETWORK                            ║\n    ║                                                              ║\n    ║      ○─────○─────○─────○─────○─────○─────○─────○            ║\n    ║     ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲          ║\n    ║    ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○          ║\n    ║     ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱          ║\n    ║      ○─────○─────○─────○─────○─────○─────○─────○            ║\n    ║                                                              ║\n    ╚══════════════════════════════════════════════════════════════╝\n    '
+    matrix: `
+    ╔══════════════════════════════════════════════════════════════╗
+    ║                    MATRIX DIGITAL REALM                      ║
+    ║                                                              ║
+    ║  ███╗   ███╗ █████╗ ████████╗██████╗ ██╗██╗  ██╗           ║
+    ║  ████╗ ████║██╔══██╗╚══██╔══╝██╔══██╗██║╚██╗██╔╝           ║
+    ║  ██╔████╔██║███████║   ██║   ██████╔╝██║ ╚███╔╝            ║
+    ║  ██║╚██╔╝██║██╔══██║   ██║   ██╔══██╗██║ ██╔██╗            ║
+    ║  ██║ ╚═╝ ██║██║  ██║   ██║   ██║  ██║██║██╔╝ ██╗           ║
+    ║  ╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝           ║
+    ║                                                              ║
+    ╚══════════════════════════════════════════════════════════════╝
+    `,
+    circuit: `
+    ╔══════════════════════════════════════════════════════════════╗
+    ║                    CIRCUIT PATTERN                           ║
+    ║                                                              ║
+    ║  ┌───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┬───┐  ║
+    ║  │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │  ║
+    ║  ├───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┤  ║
+    ║  │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │  ║
+    ║  ├───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┼───┤  ║
+    ║  │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │ 1 │ 0 │  ║
+    ║  └───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┴───┘  ║
+    ║                                                              ║
+    ╚══════════════════════════════════════════════════════════════╝
+    `,
+    neural: `
+    ╔══════════════════════════════════════════════════════════════╗
+    ║                    NEURAL NETWORK                            ║
+    ║                                                              ║
+    ║      ○─────○─────○─────○─────○─────○─────○─────○            ║
+    ║     ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲   ╱│╲          ║
+    ║    ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○ ○─┼─○          ║
+    ║     ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱   ╲│╱          ║
+    ║      ○─────○─────○─────○─────○─────○─────○─────○            ║
+    ║                                                              ║
+    ╚══════════════════════════════════════════════════════════════╝
+    `
   };
-  
   return patterns[style] || patterns.matrix;
 }; 

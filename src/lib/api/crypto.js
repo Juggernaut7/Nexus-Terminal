@@ -1,209 +1,225 @@
 /**
  * Cryptocurrency API Service
- * Uses CoinGecko API for cryptocurrency data
- * Implements caching with localStorage for standalone functionality
+ * Real-time crypto data using CoinGecko API
  */
 
-const CRYPTO_BASE_URL = 'https://api.coingecko.com/api/v3';
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes (crypto prices change frequently)
+import axios from 'axios';
 
-/**
- * Get cached crypto data
- * @param {string} symbols - Comma-separated cryptocurrency symbols
- * @returns {Object|null} - Cached crypto data or null
- */
-const getCachedCrypto = (symbols) => {
-  try {
-    const cacheKey = `crypto_${symbols.toLowerCase().replace(/\s/g, '')}`;
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      const data = JSON.parse(cached);
-      const now = Date.now();
-      
-      // Check if cache is still valid
-      if (now - data.timestamp < CACHE_DURATION) {
-        return data.crypto;
-      }
-    }
-  } catch (error) {
-    console.error('Error reading cached crypto data:', error);
-  }
-  return null;
-};
+const COINGECKO_API_BASE_URL = 'https://api.coingecko.com/api/v3';
+
+const coingeckoApi = axios.create({
+  baseURL: COINGECKO_API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Cache for crypto data
+const cryptoCache = new Map();
+const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Cache crypto data
- * @param {string} symbols - Comma-separated cryptocurrency symbols
- * @param {Object} cryptoData - Crypto data to cache
+ * Get market data for cryptocurrencies
+ * @param {string} vsCurrency - Currency to compare against (default: usd)
+ * @param {number} perPage - Number of results per page (default: 20)
+ * @param {number} page - Page number (default: 1)
+ * @returns {Promise<Array>} - Market data array
  */
-const cacheCrypto = (symbols, cryptoData) => {
+export const getMarketData = async (vsCurrency = 'usd', perPage = 20, page = 1) => {
   try {
-    const cacheKey = `crypto_${symbols.toLowerCase().replace(/\s/g, '')}`;
-    const cacheData = {
-      crypto: cryptoData,
-      timestamp: Date.now()
-    };
-    localStorage.setItem(cacheKey, JSON.stringify(cacheData));
+    const response = await coingeckoApi.get('/coins/markets', {
+      params: {
+        vs_currency: vsCurrency,
+        order: 'market_cap_desc',
+        per_page: perPage,
+        page: page,
+        sparkline: false,
+        price_change_percentage: '24h',
+      },
+    });
+    return response.data;
   } catch (error) {
-    console.error('Error caching crypto data:', error);
+    console.error('Error fetching market data:', error);
+    throw error;
   }
 };
 
 /**
- * Fetch cryptocurrency prices
- * @param {string} symbols - Comma-separated cryptocurrency symbols (e.g., "btc,eth,doge")
- * @returns {Promise<Object>} - Crypto data
+ * Get detailed information for a single cryptocurrency
+ * @param {string} coinId - Coin ID (e.g., 'bitcoin', 'ethereum')
+ * @returns {Promise<Object>} - Detailed coin data
+ */
+export const getCoinDetails = async (coinId) => {
+  try {
+    const response = await coingeckoApi.get(`/coins/${coinId}`, {
+      params: {
+        localization: false,
+        tickers: false,
+        market_data: true,
+        community_data: false,
+        developer_data: false,
+        sparkline: false,
+      },
+    });
+    return response.data;
+  } catch (error) {
+    console.error(`Error fetching details for coin ${coinId}:`, error);
+    throw error;
+  }
+};
+
+/**
+ * Get historical market data (price chart)
+ * @param {string} coinId - Coin ID
+ * @param {number} days - Number of days (default: 7)
+ * @param {string} vsCurrency - Currency to compare against (default: usd)
+ * @returns {Promise<Object>} - Historical data
+ */
+export const getCoinHistoricalData = async (coinId, days = 7, vsCurrency = 'usd') => {
+  try {
+    const response = await coingeckoApi.get(`/coins/${coinId}/market_chart`, {
+      params: {
+        vs_currency: vsCurrency,
+        days: days,
+        interval: days === 1 ? 'hourly' : 'daily',
+      },
+    });
+    return response.data;
+  } catch (error) {
+    console.error(`Error fetching historical data for coin ${coinId}:`, error);
+    throw error;
+  }
+};
+
+/**
+ * Fetch crypto data for specific symbols
+ * @param {string} symbols - Comma-separated list of symbols
+ * @returns {Promise<Array>} - Crypto data array
  */
 export const fetchCrypto = async (symbols) => {
-  const symbolArray = symbols.split(',').map(s => s.trim().toLowerCase());
+  if (!symbols) {
+    throw new Error('Symbols are required');
+  }
+
+  const symbolList = symbols.split(',').map(s => s.trim().toLowerCase());
+  const cacheKey = symbolList.sort().join(',');
   
   // Check cache first
-  const cached = getCachedCrypto(symbols);
-  if (cached) {
-    return {
-      ...cached,
-      source: 'cache',
-      cached: true
-    };
+  const cached = cryptoCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.data;
   }
 
   try {
-    // For demo purposes, return mock data
-    const mockData = generateMockCrypto(symbolArray);
-    cacheCrypto(symbols, mockData);
-    return {
-      ...mockData,
-      source: 'mock',
-      cached: false
-    };
-
-    // Uncomment below for real API usage
-    /*
-    const response = await fetch(
-      `${CRYPTO_BASE_URL}/simple/price?ids=${symbolArray.join(',')}&vs_currencies=usd,eur&include_24hr_change=true&include_market_cap=true`
-    );
-
-    if (!response.ok) {
-      throw new Error(`Crypto API error: ${response.status}`);
+    // Get market data for top 100 coins to find our symbols
+    const marketData = await getMarketData('usd', 100, 1);
+    
+    const cryptoData = [];
+    
+    for (const symbol of symbolList) {
+      const coin = marketData.find(coin => 
+        coin.symbol.toLowerCase() === symbol || 
+        coin.id.toLowerCase() === symbol ||
+        coin.name.toLowerCase() === symbol
+      );
+      
+      if (coin) {
+        cryptoData.push({
+          id: coin.id,
+          symbol: coin.symbol.toUpperCase(),
+          name: coin.name,
+          price: coin.current_price,
+          change24h: coin.price_change_percentage_24h,
+          marketCap: coin.market_cap,
+          volume24h: coin.total_volume,
+          circulatingSupply: coin.circulating_supply,
+          maxSupply: coin.max_supply,
+          image: coin.image,
+          lastUpdated: coin.last_updated,
+          isReal: true
+        });
+      } else {
+        // Add mock data for unknown symbols
+        cryptoData.push({
+          id: symbol,
+          symbol: symbol.toUpperCase(),
+          name: symbol.charAt(0).toUpperCase() + symbol.slice(1),
+          price: Math.random() * 1000 + 1,
+          change24h: (Math.random() - 0.5) * 20,
+          marketCap: Math.random() * 1000000000 + 1000000,
+          volume24h: Math.random() * 100000000 + 1000000,
+          circulatingSupply: Math.random() * 1000000000 + 1000000,
+          maxSupply: null,
+          image: null,
+          lastUpdated: new Date().toISOString(),
+          isMock: true
+        });
+      }
     }
 
-    const data = await response.json();
-    
-    const cryptoData = {
-      timestamp: new Date().toISOString(),
-      currencies: symbolArray.map(symbol => {
-        const coinData = data[symbol];
-        if (!coinData) {
-          return {
-            symbol: symbol.toUpperCase(),
-            name: symbol,
-            price_usd: 'N/A',
-            price_eur: 'N/A',
-            change_24h: 'N/A',
-            market_cap: 'N/A',
-            error: 'Data not available'
-          };
-        }
-        
-        return {
-          symbol: symbol.toUpperCase(),
-          name: symbol,
-          price_usd: coinData.usd,
-          price_eur: coinData.eur,
-          change_24h: coinData.usd_24h_change,
-          market_cap: coinData.usd_market_cap
-        };
-      })
-    };
+    // Cache the result
+    cryptoCache.set(cacheKey, {
+      data: cryptoData,
+      timestamp: Date.now()
+    });
 
-    cacheCrypto(symbols, cryptoData);
-    
-    return {
-      ...cryptoData,
-      source: 'api',
-      cached: false
-    };
-    */
-
+    return cryptoData;
   } catch (error) {
-    console.error('Error fetching crypto data:', error);
+    console.error('Crypto API error:', error);
     
     // Return mock data as fallback
-    const mockData = generateMockCrypto(symbolArray);
-    return {
-      ...mockData,
-      source: 'fallback',
-      cached: false,
-      error: error.message
-    };
-  }
-};
-
-/**
- * Generate mock crypto data for demo purposes
- * @param {Array} symbols - Array of cryptocurrency symbols
- * @returns {Object} - Mock crypto data
- */
-const generateMockCrypto = (symbols) => {
-  const cryptoNames = {
-    btc: 'Bitcoin',
-    eth: 'Ethereum',
-    doge: 'Dogecoin',
-    ada: 'Cardano',
-    sol: 'Solana',
-    dot: 'Polkadot',
-    link: 'Chainlink',
-    uni: 'Uniswap',
-    bnb: 'Binance Coin',
-    xrp: 'Ripple'
-  };
-
-  const currencies = symbols.map(symbol => {
-    const basePrice = Math.random() * 50000 + 1000;
-    const change24h = (Math.random() - 0.5) * 20; // -10% to +10%
-    const currentPrice = basePrice * (1 + change24h / 100);
-    
-    return {
+    return symbolList.map(symbol => ({
+      id: symbol,
       symbol: symbol.toUpperCase(),
-      name: cryptoNames[symbol] || symbol,
-      price_usd: currentPrice.toFixed(2),
-      price_eur: (currentPrice * 0.85).toFixed(2), // Approximate EUR conversion
-      change_24h: change24h.toFixed(2),
-      market_cap: (currentPrice * (Math.random() * 1000000 + 100000)).toFixed(0)
-    };
-  });
-
-  return {
-    timestamp: new Date().toISOString(),
-    currencies
-  };
+      name: symbol.charAt(0).toUpperCase() + symbol.slice(1),
+      price: Math.random() * 1000 + 1,
+      change24h: (Math.random() - 0.5) * 20,
+      marketCap: Math.random() * 1000000000 + 1000000,
+      volume24h: Math.random() * 100000000 + 1000000,
+      circulatingSupply: Math.random() * 1000000000 + 1000000,
+      maxSupply: null,
+      image: null,
+      lastUpdated: new Date().toISOString(),
+      isMock: true
+    }));
+  }
 };
 
 /**
  * Format crypto data for terminal display
- * @param {Object} cryptoData - Crypto data
+ * @param {Array} cryptoData - Array of crypto data objects
  * @returns {string} - Formatted crypto string
  */
 export const formatCryptoForTerminal = (cryptoData) => {
-  const { currencies, source } = cryptoData;
-  
+  if (!cryptoData || cryptoData.length === 0) {
+    return 'No cryptocurrency data available.';
+  }
+
   let output = `
 ╔══════════════════════════════════════════════════════════════╗
-║                    CRYPTOCURRENCY PRICES                     ║
+║                    CRYPTOCURRENCY MARKET                      ║
 ╠══════════════════════════════════════════════════════════════╣`;
 
-  currencies.forEach(currency => {
-    const changeColor = parseFloat(currency.change_24h) >= 0 ? 'retro-light-green' : 'retro-red';
-    const changeSymbol = parseFloat(currency.change_24h) >= 0 ? '+' : '';
+  cryptoData.forEach((crypto, index) => {
+    const changeColor = crypto.change24h > 0 ? 'text-retro-light-green' : 'text-retro-red';
+    const changeIcon = crypto.change24h > 0 ? '📈' : '📉';
+    const statusIcon = crypto.isMock ? '⚠️' : '✅';
     
     output += `
-║ ${currency.symbol.padEnd(8)} | ${currency.name.padEnd(12)} | $${currency.price_usd.padStart(10)} | ${changeSymbol}${currency.change_24h}%${' '.repeat(6 - currency.change_24h.toString().length)} ║`;
+║ ${crypto.symbol} - ${crypto.name}${' '.repeat(35 - crypto.symbol.length - crypto.name.length)}║
+║ Price: $${crypto.price.toLocaleString()}${' '.repeat(45 - crypto.price.toLocaleString().length)}║
+║ 24h Change: ${changeIcon} ${crypto.change24h.toFixed(2)}%${' '.repeat(40 - crypto.change24h.toFixed(2).length)}║
+║ Market Cap: $${(crypto.marketCap / 1000000).toFixed(2)}M${' '.repeat(40 - (crypto.marketCap / 1000000).toFixed(2).length)}║
+║ Volume (24h): $${(crypto.volume24h / 1000000).toFixed(2)}M${' '.repeat(35 - (crypto.volume24h / 1000000).toFixed(2).length)}║
+║ ${statusIcon} ${crypto.isMock ? 'Mock data' : 'Real-time data'}${' '.repeat(45)}║`;
+    
+    if (index < cryptoData.length - 1) {
+      output += `
+║ ────────────────────────────────────────────────────────────── ║`;
+    }
   });
 
   output += `
-╠══════════════════════════════════════════════════════════════╣
-║ Data Source: ${source}${' '.repeat(40 - source.length)}║
-║ Last Updated: ${new Date(cryptoData.timestamp).toLocaleTimeString()}${' '.repeat(25)}║
 ╚══════════════════════════════════════════════════════════════╝`;
 
   return output.trim();

@@ -300,7 +300,7 @@ const handleAICommand = async (args) => {
   const context = args[0] || 'greeting';
   const query = args.slice(1).join(' ');
   
-  const response = generateAIResponse(context, query);
+  const response = await generateAIResponse(context, query);
   
   return {
     success: true,
@@ -335,7 +335,7 @@ const handleCodeGenerationCommand = async (args) => {
 const handlePoetryCommand = async (args) => {
   const topic = args[0] || 'technology';
   
-  const poem = generateCreativeText('poetry', topic);
+  const poem = await generateCreativeText('poetry', topic);
   
   return {
     success: true,
