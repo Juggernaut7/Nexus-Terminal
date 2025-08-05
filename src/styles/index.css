@@ -1,0 +1,503 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* RetroSynth Visual Engine - CRT Effects */
+@layer base {
+  html, body {
+    @apply bg-retro-black text-retro-green font-terminal;
+    overflow-x: hidden;
+  }
+  
+  /* CRT Screen Effect */
+  .crt-screen {
+    position: relative;
+    background: linear-gradient(
+      rgba(0, 255, 65, 0.03) 50%,
+      rgba(0, 0, 0, 0.25) 50%
+    );
+    background-size: 100% 4px;
+    animation: flicker 0.15s infinite linear;
+  }
+  
+  .crt-screen::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(
+      transparent 50%,
+      rgba(0, 255, 65, 0.02) 50%
+    );
+    background-size: 100% 2px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  
+  .crt-screen::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(
+      circle at center,
+      transparent 0%,
+      rgba(0, 0, 0, 0.2) 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+  
+  /* Scanlines Effect */
+  .scanlines {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      to bottom,
+      transparent 50%,
+      rgba(0, 255, 65, 0.03) 50%
+    );
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  
+  /* Glitch Effect */
+  .glitch {
+    position: relative;
+  }
+  
+  .glitch::before,
+  .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .glitch::before {
+    animation: glitch-1 0.3s infinite;
+    color: #ff0040;
+    z-index: -1;
+  }
+  
+  .glitch::after {
+    animation: glitch-2 0.3s infinite;
+    color: #00ffff;
+    z-index: -2;
+  }
+  
+  /* Matrix Rain Background */
+  .matrix-rain {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: -1;
+  }
+  
+  /* Terminal Cursor */
+  .terminal-cursor {
+    @apply text-retro-green;
+    animation: blink 1s infinite;
+  }
+  
+  /* Typing Effect */
+  .typing-effect {
+    overflow: hidden;
+    border-right: 2px solid #00ff41;
+    white-space: nowrap;
+    animation: typing 3s steps(40, end), blink-caret 0.75s step-end infinite;
+  }
+}
+
+@layer components {
+  /* Terminal Container */
+  .terminal-container {
+    @apply relative bg-retro-black;
+    z-index: 1;
+  }
+  
+  /* Terminal Window */
+  .terminal-window {
+    @apply bg-retro-black border-2 border-retro-green rounded-lg p-4 relative;
+    box-shadow: 
+      0 0 20px rgba(0, 255, 65, 0.3),
+      inset 0 0 20px rgba(0, 255, 65, 0.1);
+    transform: perspective(1000px) rotateX(2deg);
+    z-index: 100;
+    position: relative;
+  }
+  
+  /* Terminal Header */
+  .terminal-header {
+    @apply bg-retro-dark-gray border-b border-retro-green p-2;
+    z-index: 101;
+  }
+  
+  /* Terminal Output */
+  .terminal-output {
+    @apply bg-transparent;
+    z-index: 101;
+  }
+  
+  /* Terminal Input Container */
+  .terminal-input-container {
+    @apply bg-retro-dark-gray border-t border-retro-green;
+    z-index: 101;
+  }
+  
+  /* Command Input */
+  .command-input {
+    @apply bg-transparent border-none outline-none text-retro-green font-terminal;
+    caret-color: #00ff41;
+  }
+  
+  /* Data Module */
+  .data-module {
+    @apply bg-retro-dark-gray border border-retro-green rounded p-3 mb-2;
+    box-shadow: 0 0 10px rgba(0, 255, 65, 0.2);
+    transition: all 0.3s ease;
+  }
+  
+  .data-module:hover {
+    box-shadow: 0 0 20px rgba(0, 255, 65, 0.4);
+    transform: translateY(-2px);
+  }
+  
+  /* Status Indicators */
+  .status-positive {
+    @apply text-retro-light-green;
+  }
+  
+  .status-negative {
+    @apply text-retro-red;
+  }
+  
+  .status-neutral {
+    @apply text-retro-cyan;
+  }
+
+  /* Advanced Color Classes */
+  .text-retro-purple {
+    color: #8000ff;
+  }
+  
+  .text-retro-light-green {
+    color: #39ff14;
+  }
+  
+  .text-retro-blue {
+    color: #0080ff;
+  }
+  
+  .text-retro-yellow {
+    color: #ffff00;
+  }
+  
+  .text-retro-red {
+    color: #ff0040;
+  }
+  
+  .text-retro-cyan {
+    color: #00ffff;
+  }
+  
+  .text-retro-light-gray {
+    color: #666666;
+  }
+  
+  .text-retro-dark-gray {
+    color: #333333;
+  }
+  
+  .text-retro-black {
+    color: #000000;
+  }
+  
+  .bg-retro-black {
+    background-color: #000000;
+  }
+  
+  .bg-retro-dark-gray {
+    background-color: #1a1a1a;
+  }
+  
+  .border-retro-green {
+    border-color: #00ff41;
+  }
+  
+  .border-retro-cyan {
+    border-color: #00ffff;
+  }
+  
+  .border-retro-purple {
+    border-color: #8000ff;
+  }
+  
+  .border-retro-red {
+    border-color: #ff0040;
+  }
+  
+  .hover\:text-retro-light-green:hover {
+    color: #39ff14;
+  }
+  
+  .hover\:text-retro-cyan:hover {
+    color: #00ffff;
+  }
+  
+  .hover\:text-retro-purple:hover {
+    color: #8000ff;
+  }
+  
+  .hover\:text-retro-red:hover {
+    color: #ff0040;
+  }
+  
+  .hover\:text-retro-yellow:hover {
+    color: #ffff00;
+  }
+  
+  .hover\:text-retro-blue:hover {
+    color: #0080ff;
+  }
+  
+  .transition-colors {
+    transition: color 0.3s ease;
+  }
+  
+  .space-x-4 > * + * {
+    margin-left: 1rem;
+  }
+  
+  .space-y-2 > * + * {
+    margin-top: 0.5rem;
+  }
+  
+  .flex-1 {
+    flex: 1 1 0%;
+  }
+  
+  .flex {
+    display: flex;
+  }
+  
+  .items-center {
+    align-items: center;
+  }
+  
+  .justify-between {
+    justify-content: space-between;
+  }
+  
+  .mb-4 {
+    margin-bottom: 1rem;
+  }
+  
+  .mr-2 {
+    margin-right: 0.5rem;
+  }
+  
+  .ml-1 {
+    margin-left: 0.25rem;
+  }
+  
+  .mt-1 {
+    margin-top: 0.25rem;
+  }
+  
+  .p-2 {
+    padding: 0.5rem;
+  }
+  
+  .p-4 {
+    padding: 1rem;
+  }
+  
+  .p-3 {
+    padding: 0.75rem;
+  }
+  
+  .rounded-lg {
+    border-radius: 0.5rem;
+  }
+  
+  .rounded {
+    border-radius: 0.25rem;
+  }
+  
+  .border-b {
+    border-bottom-width: 1px;
+  }
+  
+  .border-t {
+    border-top-width: 1px;
+  }
+  
+  .border-2 {
+    border-width: 2px;
+  }
+  
+  .border {
+    border-width: 1px;
+  }
+  
+  .overflow-y-auto {
+    overflow-y: auto;
+  }
+  
+  .whitespace-pre-wrap {
+    white-space: pre-wrap;
+  }
+  
+  .text-lg {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+  
+  .text-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  
+  .text-xs {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  
+  .font-terminal {
+    font-family: 'Courier New', monospace;
+  }
+  
+  .font-matrix {
+    font-family: 'Orbitron', monospace;
+  }
+  
+  .text-glow {
+    text-shadow: 0 0 10px currentColor;
+  }
+  
+  .text-glow-strong {
+    text-shadow: 0 0 20px currentColor, 0 0 30px currentColor;
+  }
+  
+  .h-screen {
+    height: 100vh;
+  }
+  
+  .h-full {
+    height: 100%;
+  }
+  
+  .w-full {
+    width: 100%;
+  }
+  
+  .fixed {
+    position: fixed;
+  }
+  
+  .relative {
+    position: relative;
+  }
+  
+  .absolute {
+    position: absolute;
+  }
+  
+  .top-0 {
+    top: 0;
+  }
+  
+  .left-0 {
+    left: 0;
+  }
+  
+  .right-0 {
+    right: 0;
+  }
+  
+  .bottom-0 {
+    bottom: 0;
+  }
+  
+  .z-10 {
+    z-index: 10;
+  }
+  
+  .z-1 {
+    z-index: 1;
+  }
+  
+  .z--1 {
+    z-index: -1;
+  }
+  
+  .pointer-events-none {
+    pointer-events: none;
+  }
+  
+  .disabled\:opacity-50:disabled {
+    opacity: 0.5;
+  }
+  
+  .disabled\:cursor-not-allowed:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  /* Custom Animations */
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.98; }
+  }
+  
+  @keyframes glitch-1 {
+    0%, 100% { transform: translate(0); }
+    20% { transform: translate(-2px, 2px); }
+    40% { transform: translate(-2px, -2px); }
+    60% { transform: translate(2px, 2px); }
+    80% { transform: translate(2px, -2px); }
+  }
+  
+  @keyframes glitch-2 {
+    0%, 100% { transform: translate(0); }
+    20% { transform: translate(2px, -2px); }
+    40% { transform: translate(2px, 2px); }
+    60% { transform: translate(-2px, -2px); }
+    80% { transform: translate(-2px, 2px); }
+  }
+  
+  @keyframes typing {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+  
+  @keyframes blink-caret {
+    from, to { border-color: transparent; }
+    50% { border-color: #00ff41; }
+  }
+  
+  /* Text Glow Effects */
+  .text-glow {
+    text-shadow: 0 0 10px currentColor;
+  }
+  
+  .text-glow-strong {
+    text-shadow: 0 0 20px currentColor, 0 0 30px currentColor;
+  }
+}
